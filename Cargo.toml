@@ -1,0 +1,24 @@
+[package]
+name = "aftermath"
+version = "0.1.0"
+edition = "2024"
+description = "A Linux terminal receipt for a command's disk changes, elapsed time and peak memory"
+license = "GPL-3.0-only"
+readme = "README.md"
+keywords = ["cli", "tui", "disk", "profiling", "linux"]
+categories = ["command-line-utilities", "development-tools::profiling"]
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+signal-hook = "0.3"
+unicode-width = "0.2"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = "symbols"
+lto = "thin"

@@ -1,0 +1,25 @@
+What did that command leave behind?
+
+Usage
+  aftermath [OPTIONS] [--] PROGRAM [ARG ...]
+  aftermath [--plain | --json] --demo
+
+Options
+  -d, --depth N       Group by the first N path components (default 1)
+      --root DIR      Measure this directory without changing the command's cwd
+      --exclude PATH  Skip a literal path relative to the measured root (repeatable)
+      --plain         Print a compact receipt without opening the TUI
+      --json          Write the receipt as JSON on the final line of stderr
+      --demo          Explore a sample receipt without scanning or running anything
+  -h, --help          Show this help
+  -V, --version       Show the installed version
+
+Examples
+  aftermath --demo
+  aftermath -d 3 cargo build
+  aftermath --exclude .git --exclude logs npm install
+  aftermath --root build --json -- make -j4
+
+Options after PROGRAM belong to the child. Aftermath compares regular files
+before and after the command. Other processes can change the totals too.
+The interactive view opens after exit. Press ? for keys or q to return.
