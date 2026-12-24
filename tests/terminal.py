@@ -38,6 +38,11 @@ def exercise(args, exit_code, close_key):
         ) as child:
             try:
                 expect(b"AFTERMATH")
+                # Enter must leave the receipt responsive, even with no paths.
+                os.write(master, b"\r?")
+                expect(b"KEYS")
+                os.write(master, b"\n?")
+                expect(b"AFTERMATH")
                 if args == ["--demo"]:
                     for key, text in [
                         (b"b", b"+47185920 B"), (b"b", b"+45.0 MiB"),

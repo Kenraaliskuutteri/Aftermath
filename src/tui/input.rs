@@ -54,7 +54,7 @@ impl Decoder {
                 continue;
             }
             keys.push(match byte {
-                b'q' | b'\r' | b'\n' | 4 => Exit,
+                b'q' | 4 => Exit,
                 b'?' => Help,
                 b' ' => Motion,
                 b'f' => Filter,
@@ -78,6 +78,13 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::{Decoder, Key::*};
+    #[test]
+    fn enter_does_not_dismiss_the_receipt() {
+        let mut input = Decoder::default();
+        assert!(input.feed(b"\r\n").is_empty());
+        assert_eq!(input.feed(b"\rj\nq"), [Down, Exit]);
+    }
+
     #[test]
     fn splits_and_bursts() {
         let mut input = Decoder::default();

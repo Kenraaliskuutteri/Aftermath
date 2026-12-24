@@ -40,7 +40,7 @@ A build can add 100 MiB of new objects and remove 90 MiB of old ones. The total 
 | b | Toggle exact bytes for disk changes and peak memory |
 | Space | Pause or resume the ship |
 | ? | Toggle keyboard help |
-| q, Esc or Enter | Return to your shell |
+| q or Esc | Return to your shell |
 
 The view resizes with the terminal. A compact receipt remains in scrollback. Set `NO_COLOR=1` to turn off color.
 

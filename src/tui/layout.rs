@@ -324,7 +324,7 @@ impl Screen {
             ("b", "Toggle bytes"),
             ("Space", "Toggle motion"),
             ("?", "Back to receipt"),
-            ("q Esc ↵", "Return to shell"),
+            ("q Esc", "Return to shell"),
         ]
         .into_iter()
         .enumerate()
