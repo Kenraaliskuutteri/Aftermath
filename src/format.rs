@@ -1,5 +1,9 @@
 use std::path::Path;
 
+pub fn error_count(errors: usize) -> String {
+    format!("{errors} scan error{}", if errors == 1 { "" } else { "s" })
+}
+
 pub fn size(n: i64, signed: bool) -> String {
     let mut value = n.unsigned_abs() as f64;
     let mut unit = "B";

@@ -29,7 +29,18 @@ pub(super) fn write(out: &mut impl Write, receipt: &Receipt, color: bool) -> io:
         writeln!(out, "Peak RSS   {}", size(n, false))?;
     }
     let Some(d) = &receipt.disk else {
-        writeln!(out, "Disk changes unavailable ({errors} scan errors)")?;
+        writeln!(
+            out,
+            "Disk       unavailable ({})",
+            crate::format::error_count(errors)
+        )?;
+        if let Some(detail) = &receipt.scan_detail {
+            writeln!(out, "{detail}")?;
+        }
+        writeln!(
+            out,
+            "Check --root and permissions, or skip a path with --exclude."
+        )?;
         return Ok(());
     };
     writeln!(
@@ -39,6 +50,12 @@ pub(super) fn write(out: &mut impl Write, receipt: &Receipt, color: bool) -> io:
         d.created,
         d.removed
     )?;
+    if d.groups.is_empty() && (d.created > 0 || d.removed > 0) {
+        writeln!(
+            out,
+            "Paths changed, but allocated space stayed the same in each group."
+        )?;
+    }
     if let Some((_, max)) = d.groups.first() {
         writeln!(out)?;
         for (path, n) in d.groups.iter().take(8) {

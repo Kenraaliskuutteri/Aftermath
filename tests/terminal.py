@@ -40,6 +40,7 @@ def exercise(args, exit_code, close_key):
                 expect(b"AFTERMATH")
                 if args == ["--demo"]:
                     for key, text in [
+                        (b"b", b"+47185920 B"), (b"b", b"+45.0 MiB"),
                         (b"G", b"11 / 11"), (b"f", b"Growth"), (b"f", b"Shrink"),
                         (b"s", b"By Path"), (b"?", b"KEYS"), (b"?", b"Shrink"),
                         (b" ", b"space play"),

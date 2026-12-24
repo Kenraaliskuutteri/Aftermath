@@ -20,6 +20,7 @@ pub fn display(receipt: &Receipt, mode: Mode) -> io::Result<()> {
             elapsed: receipt.usage.elapsed,
             changes: receipt.disk.as_ref(),
             errors: receipt.errors,
+            scan_detail: receipt.scan_detail.as_deref(),
         };
         // Scrollback is also the fallback if the terminal becomes unavailable.
         let _ = tui::show(&view, color);

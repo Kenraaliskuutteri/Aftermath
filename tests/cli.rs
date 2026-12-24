@@ -85,6 +85,7 @@ fn missing_program_has_shell_exit_code() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(127));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Check the path or PATH"));
 }
 
 #[test]

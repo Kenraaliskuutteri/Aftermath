@@ -22,6 +22,7 @@ pub struct Receipt<'a> {
     pub peak: Option<i64>,
     pub changes: Option<&'a Changes>,
     pub errors: usize,
+    pub scan_detail: Option<&'a str>,
 }
 
 fn fits(w: usize, h: usize) -> bool {

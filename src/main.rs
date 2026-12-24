@@ -23,6 +23,7 @@ struct Receipt {
     usage: runner::Usage,
     disk: Option<scan::Changes>,
     errors: usize,
+    scan_detail: Option<String>,
     scan_time: Duration,
     demo: bool,
 }
@@ -61,17 +62,31 @@ fn measure(options: Options) -> Result<Receipt, (u8, String)> {
         } else {
             126
         };
-        (code, format!("{name} ({e})"))
+        let hint = match e.kind() {
+            io::ErrorKind::NotFound => "Check the path or PATH.",
+            io::ErrorKind::PermissionDenied => "Check execute permissions.",
+            _ => "Check the executable.",
+        };
+        (
+            code,
+            format!("could not run {} ({e}). {hint}", clean(program)),
+        )
     })?;
     let finish = Instant::now();
     let after = snapshot();
     let errors = before.errors + after.errors;
+    let scan_detail = match (&before.first_error, &after.first_error) {
+        (Some(message), _) => Some(format!("Before command · {message}")),
+        (_, Some(message)) => Some(format!("After command · {message}")),
+        _ => None,
+    };
     let disk = (errors == 0).then(|| scan::compare(before, after, options.depth));
     Ok(Receipt {
         name,
         usage,
         disk,
         errors,
+        scan_detail,
         scan_time: before_time + finish.elapsed(),
         demo: false,
     })

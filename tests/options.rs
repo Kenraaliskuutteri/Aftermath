@@ -117,3 +117,36 @@ fn version_matches_manifest() {
         concat!("aftermath ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
     );
 }
+
+#[test]
+fn missing_root_after_command_is_reported_in_plain_mode() {
+    let tmp = tempdir().unwrap();
+    fs::create_dir(tmp.path().join("out")).unwrap();
+    let out = Command::new(BIN)
+        .current_dir(tmp.path())
+        .args(["--plain", "--root", "out", "rmdir", "out"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.contains("unavailable (1 scan error)"));
+    assert!(text.contains("After command · scan root"));
+    assert!(text.contains("Check --root"));
+    assert!(!text.contains(tmp.path().to_str().unwrap()));
+}
+
+#[test]
+fn empty_file_is_a_path_change_even_with_no_allocated_blocks() {
+    let tmp = tempdir().unwrap();
+    let out = Command::new(BIN)
+        .current_dir(tmp.path())
+        .args(["--plain", "touch", "new"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.contains("1 created"));
+    if std::os::unix::fs::MetadataExt::blocks(&fs::metadata(tmp.path().join("new")).unwrap()) == 0 {
+        assert!(text.contains("Paths changed"));
+    }
+}

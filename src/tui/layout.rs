@@ -1,4 +1,9 @@
-use super::{Receipt, screen::*, ship, view::View};
+use super::{
+    Receipt,
+    screen::*,
+    ship,
+    view::{Filter, View},
+};
 use crate::{clean, size};
 use unicode_width::UnicodeWidthChar;
 
@@ -22,6 +27,17 @@ impl Layout {
             footer,
             page,
         }
+    }
+}
+
+fn amount(n: i64, signed: bool, bytes: bool) -> String {
+    if !bytes {
+        return size(n, signed);
+    }
+    if signed && n > 0 {
+        format!("+{n} B")
+    } else {
+        format!("{n} B")
     }
 }
 
@@ -63,43 +79,52 @@ impl Screen {
         );
         let net = r
             .changes
-            .map(|d| size(d.net, true))
+            .map(|d| amount(d.net, true, v.bytes))
             .unwrap_or_else(|| "n/a".into());
-        let rss = r.peak.map(|n| size(n, false)).unwrap_or_else(|| "—".into());
+        let rss = r
+            .peak
+            .map(|n| amount(n, false, v.bytes))
+            .unwrap_or_else(|| "—".into());
         let elapsed = format!("{:.3}s", r.elapsed.as_secs_f64());
         let counts = r.changes.map_or_else(
-            || format!("{} scan errors", r.errors),
+            || crate::format::error_count(r.errors),
             |d| format!("{} created   {} removed", d.created, d.removed),
         );
         if wide {
             self.rule(2, pad);
-            for (i, (label, value)) in [
-                ("DISK CHANGE", net),
-                ("PEAK RSS", rss),
-                ("ELAPSED", elapsed),
-            ]
-            .into_iter()
-            .enumerate()
+            let disk_width = (inner / 3).max(net.len() + 1);
+            let rss_width = (inner / 3).max(rss.len() + 1);
+            for (x, (label, value)) in [pad, pad + disk_width, pad + disk_width + rss_width]
+                .into_iter()
+                .zip([
+                    ("DISK CHANGE", net),
+                    ("PEAK RSS", rss),
+                    ("ELAPSED", elapsed),
+                ])
             {
-                let x = pad + i * inner / 3;
                 self.draw(x, 3, MUTE, label);
                 self.put(
                     x,
                     4,
-                    if i == 0 { GOLD } else { TEXT },
-                    inner / 3 - 1,
+                    if x == pad { GOLD } else { TEXT },
+                    self.w - pad - x,
                     &value,
                 );
             }
             self.rule(5, pad);
             self.put(pad, 6, ICE, inner, &counts);
         } else {
-            self.put(pad, 1, GOLD, inner, &format!("Disk  {net}"));
+            self.put(pad, 1, GOLD, inner, &format!("Disk {net}"));
             self.put(pad, 2, ICE, inner, &format!("RSS {rss}  {elapsed}"));
             self.put(pad, 3, MUTE, inner, &counts);
         }
         let count = v.rows.len();
-        let position = format!("{} / {}", if count == 0 { 0 } else { v.index + 1 }, count);
+        if count == 0 {
+            self.empty(r, v, &layout);
+            self.sail(v.tick);
+            return;
+        }
+        let position = format!("{} / {}", v.index + 1, count);
         let label = if wide {
             format!("PATHS    {}   ·   By {}", v.filter_label(), v.sort_label())
         } else {
@@ -124,26 +149,81 @@ impl Screen {
         self.sail(v.tick);
     }
 
+    fn empty(&mut self, r: &Receipt, v: &View, layout: &Layout) {
+        let width = self.w - 2 * layout.pad;
+        let filtered = r.changes.is_some_and(|d| !d.groups.is_empty());
+        let (title, hint, compact) = match r.changes {
+            None => (
+                "Disk scan incomplete",
+                "Check --root and permissions, or skip a path with --exclude.",
+                "Check --root and access.",
+            ),
+            Some(_) if filtered && matches!(v.filter, Filter::Growth) => (
+                "No matches for growth",
+                "Press f to show shrinking paths.",
+                "f shows shrinking paths",
+            ),
+            Some(_) if filtered => (
+                "No matches for shrinkage",
+                "Press f to show all paths.",
+                "f shows all paths",
+            ),
+            Some(d) if d.created > 0 || d.removed > 0 => (
+                "Paths changed",
+                "Each group kept the same allocated size.",
+                "Same space per group.",
+            ),
+            Some(_) => (
+                "No disk size changes",
+                "No paths added or removed. File contents may still have changed.",
+                "No paths added or removed.",
+            ),
+        };
+        let row = layout.first - 1;
+        self.put(
+            layout.pad,
+            row,
+            if r.changes.is_none() { RUST } else { FOAM },
+            width,
+            title,
+        );
+        let mut y = row + 1;
+        if let Some(detail) = r.scan_detail {
+            self.put(layout.pad, y, TEXT, width, &shorten(detail, width));
+            y += 1;
+        }
+        if y < layout.footer {
+            self.put(
+                layout.pad,
+                y,
+                MUTE,
+                width,
+                if hint.len() <= width { hint } else { compact },
+            );
+        }
+        let keys = if filtered {
+            "f filter  ? help  q quit"
+        } else {
+            "? help  q quit"
+        };
+        self.put(layout.pad, self.h - 1, MUTE, width, keys);
+    }
+
     fn table(&mut self, r: &Receipt, v: &View, l: &Layout) {
         let pad = l.pad;
         let inner = self.w - 2 * pad;
         let groups = r.changes.map_or(&[][..], |d| d.groups.as_slice());
-        let Some(&id) = v.rows.get(v.index) else {
-            let message = if r.changes.is_none() {
-                "Disk scan incomplete"
-            } else if groups.is_empty() {
-                "No disk size changes"
-            } else {
-                "No matches · f to cycle"
-            };
-            self.put(pad, l.first, ICE, inner, message);
-            return;
-        };
+        let id = v.rows[v.index];
         // Center the selection while scrolling, clamping the first and last pages.
         let first = v
             .index
             .saturating_sub(l.page / 2)
             .min(v.rows.len().saturating_sub(l.page));
+        let amount_width = if v.bytes {
+            (v.max.to_string().len() + 3).max(11)
+        } else {
+            11
+        };
         for (row, &i) in v.rows.iter().enumerate().skip(first).take(l.page) {
             let (path, n) = &groups[i];
             let y = l.first + row - first;
@@ -154,8 +234,13 @@ impl Screen {
                 self.draw(pad, y, FOAM, &" ".repeat(inner));
                 self.draw(pad, y, FOAM, "›");
             }
-            self.draw(pad + 2, y, ink, &format!("{:>11}", size(*n, true)));
-            let mut x = pad + 15;
+            self.draw(
+                pad + 2,
+                y,
+                ink,
+                &format!("{:>amount_width$}", amount(*n, true, v.bytes)),
+            );
+            let mut x = pad + 4 + amount_width;
             if self.w >= 58 {
                 let len = (inner / 3).min(48);
                 let fill =
@@ -213,7 +298,8 @@ impl Screen {
     fn controls(&mut self, v: &View, pad: usize) {
         let keys = if self.w >= 72 {
             format!(
-                "↑↓ select   f filter   s sort   space {}   ? help   q return",
+                "↑↓ move  f filter  s sort  b {}  space {}  ? help  q quit",
+                if v.bytes { "units" } else { "bytes" },
                 if v.paused { "play" } else { "pause" }
             )
         } else if self.w >= 48 {
@@ -226,7 +312,7 @@ impl Screen {
 
     fn help(&mut self) {
         let x = (self.w.saturating_sub(42) / 2).max(1);
-        let y = self.h.saturating_sub(11) / 2;
+        let y = self.h.saturating_sub(12) / 2;
         self.draw(x, y, FOAM, "AFTERMATH  /  KEYS");
         for (i, (keys, action)) in [
             ("↑↓  j/k", "Select path"),
@@ -235,6 +321,7 @@ impl Screen {
             ("G  End", "Last"),
             ("f", "Cycle filters"),
             ("s", "Sort size/path"),
+            ("b", "Toggle bytes"),
             ("Space", "Toggle motion"),
             ("?", "Back to receipt"),
             ("q Esc ↵", "Return to shell"),
@@ -242,8 +329,9 @@ impl Screen {
         .into_iter()
         .enumerate()
         {
-            self.draw(x, y + 2 + i, GOLD, keys);
-            self.draw(x + 10, y + 2 + i, ICE, action);
+            let row = y + self.h.min(12) - 10 + i;
+            self.draw(x, row, GOLD, keys);
+            self.draw(x + 10, row, ICE, action);
         }
     }
 }

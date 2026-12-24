@@ -34,6 +34,28 @@ pub struct Snapshot {
     files: Vec<File>,
     links: HashMap<FileId, Vec<usize>>,
     pub errors: usize,
+    pub first_error: Option<String>,
+}
+
+impl Snapshot {
+    fn record_error(&mut self, root: &Path, path: &Path, reason: impl std::fmt::Display) {
+        self.errors += 1;
+        self.first_error.get_or_insert_with(|| {
+            let location = match path.strip_prefix(root) {
+                Ok(p) if !p.as_os_str().is_empty() => crate::clean(p),
+                _ => "scan root".to_owned(),
+            };
+            format!("{location} ({reason})")
+        });
+    }
+
+    fn walk_error(&mut self, root: &Path, error: walkdir::Error) {
+        let path = error.path().unwrap_or(root);
+        match error.io_error() {
+            Some(reason) => self.record_error(root, path, reason),
+            None => self.record_error(root, path, "could not read entry"),
+        }
+    }
 }
 
 pub fn scan(root: &Path) -> Snapshot {
@@ -56,24 +78,30 @@ pub fn scan_filtered(root: &Path, excludes: &[PathBuf]) -> Snapshot {
                 || !excludes.iter().any(|path| entry.path() == path)
         });
     for entry in entries {
-        let Ok(entry) = entry else {
-            snapshot.errors += 1;
-            continue;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                snapshot.walk_error(root, error);
+                continue;
+            }
         };
         // The command may have replaced the working directory during execution.
         if entry.depth() == 0 && !entry.file_type().is_dir() {
-            snapshot.errors += 1;
+            snapshot.record_error(root, root, "no longer a directory");
             continue;
         }
         if !entry.file_type().is_file() {
             continue;
         }
-        let Ok(meta) = entry.metadata() else {
-            snapshot.errors += 1;
-            continue;
+        let meta = match entry.metadata() {
+            Ok(meta) => meta,
+            Err(error) => {
+                snapshot.walk_error(root, error);
+                continue;
+            }
         };
         if !meta.is_file() {
-            snapshot.errors += 1;
+            snapshot.record_error(root, entry.path(), "file type changed during scan");
             continue;
         }
         let id = FileId {

@@ -37,6 +37,7 @@ A build can add 100 MiB of new objects and remove 90 MiB of old ones. The total 
 | Home / End or g / G | Jump to the first or last path |
 | f | Cycle through all paths, growth and shrinkage |
 | s | Sort by absolute change or path |
+| b | Toggle exact bytes for disk changes and peak memory |
 | Space | Pause or resume the ship |
 | ? | Toggle keyboard help |
 | q, Esc or Enter | Return to your shell |

@@ -35,6 +35,7 @@ pub fn sample() -> Receipt {
             removed: 12,
         }),
         errors: 0,
+        scan_detail: None,
         scan_time: Duration::ZERO,
         demo: true,
     }

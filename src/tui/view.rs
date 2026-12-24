@@ -5,7 +5,7 @@ use std::path::PathBuf;
 pub(super) type Group = (PathBuf, i64);
 
 #[derive(Default, Clone, Copy)]
-enum Filter {
+pub(super) enum Filter {
     #[default]
     All,
     Growth,
@@ -17,11 +17,12 @@ pub(super) struct View {
     pub rows: Vec<usize>,
     pub index: usize,
     pub paused: bool,
+    pub bytes: bool,
     pub help: bool,
     pub tick: usize,
     pub max: u64,
     by_path: bool,
-    filter: Filter,
+    pub filter: Filter,
 }
 
 impl View {
@@ -71,6 +72,7 @@ impl View {
             Help => self.help = !self.help,
             Motion => self.paused = !self.paused,
             _ if self.help => {}
+            Bytes => self.bytes = !self.bytes,
             Filter => {
                 self.filter = match self.filter {
                     self::Filter::All => self::Filter::Growth,
